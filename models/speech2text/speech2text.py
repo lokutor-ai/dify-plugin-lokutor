@@ -1,3 +1,5 @@
+import io
+import wave
 from typing import IO
 
 from dify_plugin import Speech2TextModel
@@ -8,10 +10,11 @@ from dify_plugin.errors.model import (
 )
 
 from ..common import (
+    MAX_UPLOAD_BYTES,
+    audio_file_name,
     auth_headers,
     base_url,
     common_invoke_error_mapping,
-    is_wav,
     language_of,
     post,
     raise_for_response,
@@ -26,15 +29,18 @@ class LokutorSpeech2TextModel(Speech2TextModel):
         file: IO[bytes],
         user: str | None = None,
     ) -> str:
-        return self._transcribe(credentials, file)
+        text = self._transcribe(model, credentials, file)
+        return text
 
-    def _transcribe(self, credentials: dict, file: IO[bytes]) -> str:
+    def _transcribe(self, model: str, credentials: dict, file: IO[bytes]) -> str:
+        """One POST /audio/transcriptions request (multipart, OpenAI's fields); answers {"text": ...}."""
         data = file.read()
-        if not is_wav(data):
-            raise InvokeBadRequestError(
-                "Lokutor transcribes WAV audio only (PCM, 8 to 48 kHz). Convert the file to WAV first."
-            )
-        form = {"model": "conv-2.0"}
+        if not data:
+            raise InvokeBadRequestError("The audio file is empty")
+        if len(data) > MAX_UPLOAD_BYTES:
+            raise InvokeBadRequestError("Lokutor transcribes files of up to 25 MB")
+        name, mime = audio_file_name(data)
+        form = {"model": model}
         language = language_of(credentials)
         if language:
             form["language"] = language
@@ -42,28 +48,25 @@ class LokutorSpeech2TextModel(Speech2TextModel):
             f"{base_url(credentials)}/audio/transcriptions",
             headers=auth_headers(credentials),
             data=form,
-            files={"file": ("audio.wav", data, "audio/wav")},
+            files={"file": (name, data, mime)},
         )
         raise_for_response(resp)
         try:
             return resp.json()["text"]
-        except (ValueError, KeyError) as e:
+        except (ValueError, KeyError, TypeError) as e:
             raise InvokeBadRequestError("Unexpected answer from the Lokutor transcription API") from e
 
     def validate_credentials(self, model: str, credentials: dict) -> None:
-        # One second of silence: proves the key and the endpoint without a real recording.
-        import io
-        import wave
-
+        # Half a second of silence: proves the key and the endpoint without a real recording.
         buf = io.BytesIO()
         with wave.open(buf, "wb") as w:
             w.setnchannels(1)
             w.setsampwidth(2)
             w.setframerate(16000)
-            w.writeframes(b"\x00\x00" * 16000)
+            w.writeframes(b"\x00\x00" * 8000)
         buf.seek(0)
         try:
-            self._transcribe(credentials, buf)
+            self._transcribe(model, credentials, buf)
         except Exception as ex:
             raise CredentialsValidateFailedError(str(ex)) from ex
 

@@ -1,0 +1,44 @@
+model: tts-1
+label:
+  en_US: tts-1 (MP3)
+model_type: tts
+model_properties:
+  default_voice: F1
+  voices:
+    - mode: F1
+      name: Claire (F1)
+      language: [en-US, es-ES, ca-ES, gl-ES, eu-ES, pt-PT, pt-BR, fr-FR, it-IT, de-DE, nl-NL, pl-PL, ro-RO, ru-RU]
+    - mode: F2
+      name: Sophie (F2)
+      language: [en-US, es-ES, ca-ES, gl-ES, eu-ES, pt-PT, pt-BR, fr-FR, it-IT, de-DE, nl-NL, pl-PL, ro-RO, ru-RU]
+    - mode: F3
+      name: Emma (F3)
+      language: [en-US, es-ES, ca-ES, gl-ES, eu-ES, pt-PT, pt-BR, fr-FR, it-IT, de-DE, nl-NL, pl-PL, ro-RO, ru-RU]
+    - mode: F4
+      name: Maria (F4)
+      language: [en-US, es-ES, ca-ES, gl-ES, eu-ES, pt-PT, pt-BR, fr-FR, it-IT, de-DE, nl-NL, pl-PL, ro-RO, ru-RU]
+    - mode: F5
+      name: Isabella (F5)
+      language: [en-US, es-ES, ca-ES, gl-ES, eu-ES, pt-PT, pt-BR, fr-FR, it-IT, de-DE, nl-NL, pl-PL, ro-RO, ru-RU]
+    - mode: M1
+      name: James (M1)
+      language: [en-US, es-ES, ca-ES, gl-ES, eu-ES, pt-PT, pt-BR, fr-FR, it-IT, de-DE, nl-NL, pl-PL, ro-RO, ru-RU]
+    - mode: M2
+      name: Oliver (M2)
+      language: [en-US, es-ES, ca-ES, gl-ES, eu-ES, pt-PT, pt-BR, fr-FR, it-IT, de-DE, nl-NL, pl-PL, ro-RO, ru-RU]
+    - mode: M3
+      name: Lucas (M3)
+      language: [en-US, es-ES, ca-ES, gl-ES, eu-ES, pt-PT, pt-BR, fr-FR, it-IT, de-DE, nl-NL, pl-PL, ro-RO, ru-RU]
+    - mode: M4
+      name: Ethan (M4)
+      language: [en-US, es-ES, ca-ES, gl-ES, eu-ES, pt-PT, pt-BR, fr-FR, it-IT, de-DE, nl-NL, pl-PL, ro-RO, ru-RU]
+    - mode: M5
+      name: Noah (M5)
+      language: [en-US, es-ES, ca-ES, gl-ES, eu-ES, pt-PT, pt-BR, fr-FR, it-IT, de-DE, nl-NL, pl-PL, ro-RO, ru-RU]
+  word_limit: 5000
+  audio_type: mp3
+pricing:
+  input: '0.0041'
+  output: '0'
+  unit: '0.001'
+  currency: USD

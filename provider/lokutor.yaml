@@ -2,7 +2,7 @@ provider: lokutor
 label:
   en_US: Lokutor
 description:
-  en_US: Lokutor's own speech models. Versa 2.0 turns text into speech and Conv 2.0 turns speech into text, in English, Spanish, Catalan, Galician, Basque, Portuguese, French, Italian and German.
+  en_US: Lokutor's own speech models. Text to speech (tts-1) and speech to text (whisper-1) in English, Spanish, Catalan, Galician, Basque, Portuguese, French, Italian, German, Dutch, Polish, Romanian and Russian.
 icon_small:
   en_US: icon.svg
 icon_large:
@@ -12,7 +12,7 @@ help:
   title:
     en_US: Get your API key from Lokutor
   url:
-    en_US: https://lokutor.com
+    en_US: https://app.lokutor.com
 supported_model_types:
   - tts
   - speech2text
@@ -32,6 +32,7 @@ provider_credential_schema:
         en_US: API Base URL
       type: text-input
       required: false
+      default: https://api.lokutor.com/v1
       placeholder:
         en_US: https://api.lokutor.com/v1 (default)
     - variable: language
@@ -71,6 +72,18 @@ provider_credential_schema:
         - value: de
           label:
             en_US: German
+        - value: nl
+          label:
+            en_US: Dutch
+        - value: pl
+          label:
+            en_US: Polish
+        - value: ro
+          label:
+            en_US: Romanian
+        - value: ru
+          label:
+            en_US: Russian
 models:
   tts:
     position: models/tts/_position.yaml

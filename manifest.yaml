@@ -1,12 +1,15 @@
-version: 0.0.1
+version: 0.0.2
 type: plugin
 author: lokutor-ai
 name: lokutor
 label:
   en_US: Lokutor
+  zh_Hans: Lokutor
 description:
-  en_US: Text to speech (Versa 2.0) and speech to text (Conv 2.0) from Lokutor, in nine languages.
+  en_US: Lokutor text to speech (tts-1, MP3) and speech to text (whisper-1) in 13 languages, through Lokutor's OpenAI-compatible audio API.
 icon: icon.svg
+tags:
+  - utilities
 resource:
   memory: 268435456
   permission:
@@ -32,3 +35,6 @@ privacy: PRIVACY.md
 verified: false
 repo: https://github.com/lokutor-ai/dify-plugin-lokutor
 contact: contact@lokutor.com
+network:
+  domains:
+    - api.lokutor.com

@@ -1,4 +1,4 @@
-"""Shared helpers: credentials, HTTP errors and WAV handling for the Lokutor API."""
+"""Shared helpers for Lokutor's OpenAI-compatible audio API: credentials, HTTP errors, text and audio handling."""
 
 import io
 import wave
@@ -16,7 +16,9 @@ from dify_plugin.errors.model import (
 )
 
 DEFAULT_BASE_URL = "https://api.lokutor.com/v1"
-TIMEOUT = (10, 120)
+TIMEOUT = (10, 120)  # connect, read (seconds)
+CHAR_LIMIT = 5000  # characters per POST /audio/speech request
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # POST /audio/transcriptions file limit
 
 
 def base_url(credentials: Mapping) -> str:
@@ -31,7 +33,7 @@ def auth_headers(credentials: Mapping) -> dict:
 
 
 def language_of(credentials: Mapping) -> str | None:
-    """The configured language code, or None to let Lokutor detect it."""
+    """The configured language code, or None to let Lokutor decide."""
     lang = (credentials.get("language") or "").strip()
     return None if lang in ("", "auto") else lang
 
@@ -48,53 +50,50 @@ def raise_for_response(resp: requests.Response) -> None:
         raise InvokeRateLimitError(detail)
     if code == 402:
         raise InvokeBadRequestError(f"Lokutor balance or limit: {detail}")
-    if code == 503 or code >= 500:
+    if code >= 500:
         raise InvokeServerUnavailableError(detail)
     raise InvokeBadRequestError(detail)
 
 
 def post(url: str, **kwargs) -> requests.Response:
     try:
-        resp = requests.post(url, timeout=TIMEOUT, **kwargs)
+        return requests.post(url, timeout=TIMEOUT, **kwargs)
     except requests.exceptions.RequestException as e:
         raise InvokeConnectionError(f"Could not reach Lokutor: {type(e).__name__}") from e
-    return resp
 
 
 def common_invoke_error_mapping() -> dict[type[InvokeError], list[type[Exception]]]:
     return {
-        InvokeConnectionError: [requests.exceptions.ConnectionError, requests.exceptions.Timeout],
-        InvokeServerUnavailableError: [],
-        InvokeRateLimitError: [],
-        InvokeAuthorizationError: [],
-        InvokeBadRequestError: [ValueError, KeyError],
+        InvokeConnectionError: [
+            InvokeConnectionError,
+            requests.exceptions.ConnectionError,
+            requests.exceptions.Timeout,
+        ],
+        InvokeServerUnavailableError: [InvokeServerUnavailableError],
+        InvokeRateLimitError: [InvokeRateLimitError],
+        InvokeAuthorizationError: [InvokeAuthorizationError],
+        InvokeBadRequestError: [InvokeBadRequestError, ValueError, KeyError],
     }
 
 
-def split_text(text: str, limit: int) -> list[str]:
-    """Split on sentence ends so no piece exceeds `limit` characters."""
-    pieces: list[str] = []
-    current = ""
-    for sentence in _sentences(text):
-        while len(sentence) > limit:
-            if current:
-                pieces.append(current)
-                current = ""
-            pieces.append(sentence[:limit])
-            sentence = sentence[limit:]
-        if len(current) + len(sentence) > limit and current:
-            pieces.append(current)
-            current = ""
-        current += sentence
-    if current.strip():
-        pieces.append(current)
-    return [p.strip() for p in pieces if p.strip()]
+def split_text(pieces: list[str], limit: int = CHAR_LIMIT) -> list[str]:
+    """Cut the sentence groups from TTSModel._split_text_into_sentences so none exceeds `limit`.
 
-
-def _sentences(text: str) -> list[str]:
-    import re
-
-    return re.findall(r"[^.!?。！？\n]*[.!?。！？\n]+|[^.!?。！？\n]+$", text)
+    A group still over the limit (one very long sentence) is cut at the last space inside the limit,
+    or at the limit itself when there is none.
+    """
+    out: list[str] = []
+    for piece in pieces:
+        rest = piece.strip()
+        while len(rest) > limit:
+            cut = rest.rfind(" ", 0, limit + 1)
+            if cut <= 0:
+                cut = limit
+            out.append(rest[:cut].strip())
+            rest = rest[cut:].strip()
+        if rest:
+            out.append(rest)
+    return [p for p in out if p]
 
 
 def merge_wavs(parts: list[bytes]) -> bytes:
@@ -109,12 +108,24 @@ def merge_wavs(parts: list[bytes]) -> bytes:
                 writer = wave.open(out, "wb")
                 writer.setparams(r.getparams())
             writer.writeframes(r.readframes(r.getnframes()))
-    assert writer is not None
+    if writer is None:
+        raise InvokeBadRequestError("No audio was produced")
     writer.close()
     return out.getvalue()
 
 
-def is_wav(data: bytes) -> bool:
-    return len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WAVE"
-
+def audio_file_name(data: bytes) -> tuple[str, str]:
+    """A file name and MIME type for an upload, from its first bytes (Lokutor decodes by content)."""
+    head = data[:16]
+    if head[:4] == b"RIFF" and head[8:12] == b"WAVE":
+        return "audio.wav", "audio/wav"
+    if head[:4] == b"OggS":
+        return "audio.ogg", "audio/ogg"
+    if head[:4] == b"\x1aE\xdf\xa3":
+        return "audio.webm", "audio/webm"
+    if head[4:8] == b"ftyp":
+        return "audio.m4a", "audio/mp4"
+    if head[:3] == b"ID3" or (len(head) >= 2 and head[0] == 0xFF and head[1] & 0xE0 == 0xE0):
+        return "audio.mp3", "audio/mpeg"
+    return "audio", "application/octet-stream"
 
